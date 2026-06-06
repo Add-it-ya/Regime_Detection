@@ -1,0 +1,59 @@
+# Secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Tests / tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Models & data (DVC-tracked)
+/models/*
+!/models/.gitkeep
+/data/*
+!/data/.gitkeep
+!/data/.gitignore
+
+# MLflow local
+mlruns/
+mlflow.db
+mlflow-artifacts/
+
+# DVC
+/.dvc/cache
+/.dvc/tmp
+/.dvc/plots
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Docker local state
+docker-compose.override.yml

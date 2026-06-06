@@ -1,0 +1,46 @@
+.git
+.gitignore
+.github
+.dvc
+.dvcignore
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.venv
+venv
+env
+*.egg-info
+
+# Tests / coverage
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+tests
+
+# Runtime artifacts (mounted as volumes)
+models
+data
+mlruns
+mlflow.db
+
+# Docs / IDE
+*.md
+!README.md
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+# Dashboards / compose (not needed in image)
+dashboards
+grafana
+docker-compose*.yml
+prometheus.yml

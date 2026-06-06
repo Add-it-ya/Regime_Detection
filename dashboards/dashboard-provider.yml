@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: regime-detection
+    orgId: 1
+    folder: Regime Detection
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

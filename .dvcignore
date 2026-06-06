@@ -1,0 +1,4 @@
+# Add files DVC should not track
+*.tmp
+__pycache__/
+.pytest_cache/
