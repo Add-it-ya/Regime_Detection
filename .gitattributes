@@ -1,0 +1,12 @@
+# Normalize line endings: keep LF in the repo, let Git convert on checkout.
+* text=auto eol=lf
+
+# Binary / generated assets — never normalize.
+*.parquet binary
+*.joblib binary
+*.png binary
+*.jpg binary
+*.ico binary
+
+# Keep shell scripts LF even on Windows checkouts.
+*.sh text eol=lf
