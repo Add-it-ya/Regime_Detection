@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tickers:
-        description: "Space-separated tickers to retrain"
+        description: "Comma-separated tickers to retrain"
         required: false
-        default: "SPY QQQ IWM"
+        default: "SPY,QQQ,IWM"
       lookback_years:
         description: "Years of history to train on"
         required: false
@@ -24,10 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
-    steps:
-      - uses: actions/checkout@v4
+    # Promoted to job level so step-level `if:` can reference them — a step's own
+    # `env:` block is not visible to that step's `if` condition.
+    env:
+      API_URL: ${{ secrets.API_URL }}
+      RETRAIN_TOKEN: ${{ secrets.RETRAIN_TOKEN }}
+      SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
 
-      - uses: actions/setup-python@v5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -41,7 +48,7 @@ jobs:
       - name: Resolve inputs
         id: vars
         run: |
-          echo "tickers=${{ github.event.inputs.tickers || 'SPY QQQ IWM' }}" >> "$GITHUB_OUTPUT"
+          echo "tickers=${{ github.event.inputs.tickers || 'SPY,QQQ,IWM' }}" >> "$GITHUB_OUTPUT"
           echo "lookback=${{ github.event.inputs.lookback_years || '10' }}" >> "$GITHUB_OUTPUT"
 
       - name: Train models
@@ -53,12 +60,12 @@ jobs:
           DATA_DIR: ./data
         run: |
           python -m src.models.train \
-            --tickers ${{ steps.vars.outputs.tickers }} \
-            --lookback-years ${{ steps.vars.outputs.lookback }}
+            --tickers "${{ steps.vars.outputs.tickers }}" \
+            --lookback-years "${{ steps.vars.outputs.lookback }}"
 
       - name: Upload model artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: models-${{ github.run_id }}
           path: models/
@@ -67,22 +74,14 @@ jobs:
 
       - name: Trigger API reload
         if: success() && env.API_URL != ''
-        env:
-          API_URL: ${{ secrets.API_URL }}
-          RETRAIN_TOKEN: ${{ secrets.RETRAIN_TOKEN }}
         run: |
-          for t in ${{ steps.vars.outputs.tickers }}; do
-            curl -sSfL -X POST \
-              -H "Authorization: Bearer ${RETRAIN_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"ticker\":\"${t}\",\"reload_only\":true}" \
-              "${API_URL}/models/retrain" || echo "reload failed for ${t}"
-          done
+          curl -sSfL -X POST \
+            -H "X-API-Token: ${RETRAIN_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "${API_URL}/models/reload" || echo "model reload request failed"
 
       - name: Notify on failure
         if: failure() && env.SLACK_WEBHOOK != ''
-        env:
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
         run: |
           curl -sSfL -X POST -H 'Content-Type: application/json' \
             -d "{\"text\":\":x: Daily regime retrain failed — run ${{ github.run_id }}\"}" \

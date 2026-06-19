@@ -1,16 +1,17 @@
 # Getting Started with Regime Detection System
 
-## Files Location
-
-All project files are now in `/mnt/user-data/outputs/regime-detection/` and ready to download.
-
 ## Directory Structure
 
 ```
-regime-detection/
+.
 ├── README.md                              # Project overview
 ├── GETTING_STARTED.md                     # This file
-├── requirements.txt                       # Python dependencies
+├── pyproject.toml                         # Packaging + ruff/pytest/mypy config
+├── requirements.txt                       # Pinned runtime dependencies
+├── Makefile                               # Common dev tasks (lint/test/serve)
+├── .pre-commit-config.yaml                # Pre-commit hooks (ruff, etc.)
+├── docker-compose.yml                     # Full stack (api/mlflow/prometheus/grafana)
+├── prometheus.yml                         # Prometheus scrape config
 ├── configs/
 │   └── config.yaml                        # Main configuration (YAML)
 ├── src/
@@ -40,22 +41,25 @@ regime-detection/
 │   ├── test_models.py                     # HMM/GMM/change-point tests
 │   ├── test_risk.py                       # VaR/CVaR tests
 │   └── test_api.py                        # API endpoint tests
-├── dashboards/                            # (TODO) Grafana dashboard JSON
-├── docker/                                # (TODO) Dockerfiles
-├── .github/workflows/                     # (TODO) CI/CD + retraining
-├── scripts/                               # (TODO) Helper scripts
-└── notebooks/                             # (TODO) Jupyter exploratory
+├── dashboards/                            # Grafana dashboard JSON + provisioning
+├── docker/                                # Dockerfile.api, Dockerfile.trainer
+├── grafana/                               # Grafana datasource provisioning
+├── .github/workflows/                     # CI (ci.yml) + daily retraining (retrain.yml)
+└── scripts/                               # Helper scripts (backfill.py)
 ```
 
 ## Quick Start (Local Development)
 
-### 1. Clone and Install
+### 1. Install
 
 ```bash
-cd regime-detection
 python -m venv venv
-source venv/bin/activate  # or `venv\Scripts\activate` on Windows
+source venv/bin/activate           # or `venv\Scripts\activate` on Windows
+
+# Runtime only:
 pip install -r requirements.txt
+# ...or the package with dev + mlops tooling (ruff, pytest, mlflow, dvc):
+pip install -e ".[dev,mlops]"
 ```
 
 ### 2. Run Tests (optional)
@@ -140,7 +144,7 @@ python -m src.models.train ...
 |----------|---------|---------|
 | `REGIME_CONFIG` | Path to YAML config | `configs/config.yaml` |
 | `FRED_API_KEY` | FRED API key (optional) | — |
-| `MLF LOW_TRACKING_URI` | MLflow tracking server | `http://mlflow:5000` |
+| `MLFLOW_TRACKING_URI` | MLflow tracking server | `http://mlflow:5000` |
 | `RETRAIN_API_TOKEN` | Auth token for `/models/retrain` | — |
 | `LOG_LEVEL` | Logging level | `INFO` |
 | `ENV` | Environment (dev/prod) | `dev` |
@@ -244,34 +248,46 @@ pytest tests/test_models.py::TestHMMRegimeDetector -v
 
 Tests use synthetic 3-regime data (fixtures in `tests/conftest.py`), so they run offline and fast (~2-3 seconds total).
 
-## Next Steps (Not Yet Built)
+## Full Stack (Docker Compose)
 
-The following are **stubbed out but not implemented** — great candidates for follow-up work:
+```bash
+cp .env.example .env        # then edit secrets (RETRAIN_API_TOKEN, FRED_API_KEY, ...)
+docker compose up -d --build
+```
 
-1. **Docker Compose** (`docker/docker-compose.yml`)
-   - FastAPI service on port 8000
-   - MLflow server on port 5000
-   - Prometheus on port 9090
-   - Grafana on port 3000
+Services:
+- **FastAPI**: http://localhost:8000/docs
+- **MLflow**: http://localhost:5000
+- **Prometheus**: http://localhost:9090
+- **Grafana**: http://localhost:3000 (credentials from `GRAFANA_ADMIN_*` in `.env`)
 
-2. **Grafana Dashboard** (`dashboards/regime-dashboard.json`)
-   - Current regime gauge (4 colors: bull/bear/high_vol/sideways)
-   - Historical regime timeline (stacked bar chart)
-   - VaR evolution per ticker (line + confidence band)
-   - Transition heatmap
-   - Model freshness (age since training)
+The `trainer` service runs under the `training` profile:
+`docker compose --profile training run --rm trainer --tickers SPY,QQQ`.
 
-3. **GitHub Actions CI/CD**
-   - `.github/workflows/ci.yml` — run tests on PR, lint code
-   - `.github/workflows/retrain.yml` — scheduled daily retraining at 2 AM UTC
+## What's Included
 
-4. **DVC Data Versioning**
-   - Version historical price data for reproducibility
-   - Track which data version trained which model
+- **Docker Compose** (`docker-compose.yml` + `docker/Dockerfile.{api,trainer}`) — api, mlflow, prometheus, grafana.
+- **Grafana dashboard** (`dashboards/`) — auto-provisioned with the Prometheus datasource (`grafana/datasources`).
+- **CI/CD** (`.github/workflows/`) — `ci.yml` lints + tests on PRs to `main`/`master`; `retrain.yml` retrains on weekdays and on demand.
+- **DVC** (`.dvc/config`) — configure a remote (`dvc remote modify storage url ...`) to version data.
+- **Scripts** (`scripts/backfill.py`) — idempotent historical price + FRED backfill.
 
-5. **Scripts**
-   - `scripts/backfill.py` — backfill training data for all tickers
-   - `scripts/eval.py` — backtest regime detector (sharpe, drawdown, regime accuracy)
+### Candidates for follow-up work
+
+- A backtest/eval script (`scripts/eval.py`) — Sharpe, drawdown, regime-switching returns.
+- Exploratory notebooks.
+- Model-drift detection wired to the `drift_threshold` config knob.
+
+## Developer Workflow
+
+```bash
+make lint      # ruff check + format --check
+make format    # auto-fix + format
+make test      # pytest
+make cov       # pytest with coverage
+make serve     # uvicorn with --reload
+pre-commit install   # run hooks on every commit
+```
 
 ## Troubleshooting
 

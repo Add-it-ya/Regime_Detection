@@ -2,11 +2,11 @@
 
 ## Summary
 
-You now have a **production-grade market regime detection system** with 30 Python files, comprehensive tests, and a full API.
+A **production-grade market regime detection system** packaged under a `src/`
+layout with a full API, model training pipeline, monitoring, and CI/CD.
 
-**Total files**: 30  
-**Total size**: ~102 KB (code only, no data)  
-**Location**: `/mnt/user-data/outputs/regime-detection/`
+See [README.md](README.md) for the overview and [GETTING_STARTED.md](GETTING_STARTED.md)
+for setup. This file is a feature inventory.
 
 ---
 
@@ -185,66 +185,48 @@ You now have a **production-grade market regime detection system** with 30 Pytho
 
 ---
 
-## ❌ What's NOT Yet Included
+## ✅ Infrastructure (Implemented)
 
-These **stub directories exist** but files are empty (great for Phase 2):
+1. **Docker & Orchestration**
+   - `docker/Dockerfile.api` — API image (non-root, healthcheck)
+   - `docker/Dockerfile.trainer` — training image
+   - `docker-compose.yml` — api, mlflow, prometheus, grafana (+ `training` profile)
+   - `.dockerignore`, `prometheus.yml`
 
-1. **Docker & Orchestration** (empty directories created):
-   - `docker/Dockerfile.api` — Multi-stage Python image
-   - `docker/Dockerfile.trainer` — Training service
-   - `docker/docker-compose.yml` — 4-service stack
-   - `docker/.dockerignore`, `docker/prometheus.yml`
+2. **Grafana Dashboard**
+   - `dashboards/regime-dashboard.json` with `dashboards/dashboard-provider.yml`
+   - `grafana/datasources/prometheus.yml` — auto-provisioned datasource
 
-2. **Grafana Dashboard** (empty):
-   - `dashboards/regime-dashboard.json` — Would contain:
-     - Gauge (current regime, 4 colors)
-     - Time series (regime timeline, stacked bars)
-     - VaR evolution (with bands)
-     - Transition heatmap
-     - Model freshness
+3. **CI/CD Workflows**
+   - `.github/workflows/ci.yml` — ruff lint/format + pytest (Python 3.11/3.12), Docker build
+   - `.github/workflows/retrain.yml` — scheduled + on-demand retraining, artifact upload, API reload
 
-3. **CI/CD Workflows** (empty):
-   - `.github/workflows/ci.yml` — Test + lint on PR
-   - `.github/workflows/retrain.yml` — Daily scheduled training
+4. **Data Versioning**
+   - `.dvc/config` (set a remote to enable), `.dvcignore`
 
-4. **Data Versioning** (empty):
-   - `.dvc/config`, `dvc.yaml`, `.gitignore`
-   - Would track historical price data versions
+5. **Helper Scripts**
+   - `scripts/backfill.py` — idempotent market + FRED backfill
 
-5. **Helper Scripts** (empty):
-   - `scripts/backfill.py` — Backfill all tickers
-   - `scripts/eval.py` — Backtest regime detector
-   - `scripts/sync_mlflow.py` — Deploy latest model
+## 🔭 Candidates for Follow-up
 
-6. **Notebooks** (empty):
-   - `notebooks/01_eda.ipynb` — Exploratory analysis
-   - `notebooks/02_feature_analysis.ipynb` — Feature diagnostics
-   - `notebooks/03_regime_backtest.ipynb` — Strategy analysis
+- `scripts/eval.py` — backtest regime detector (Sharpe, drawdown, regime accuracy)
+- Exploratory notebooks
+- Drift detection wired to the `drift_threshold` config knob
 
 ---
 
 ## 🚀 How to Use Right Now
 
-### Option 1: Just Download & Explore
+### Run Tests Locally
 ```bash
-# Download regime-detection/ directory from outputs
-# Read README.md and GETTING_STARTED.md
-# Review the code structure
-```
-
-### Option 2: Run Tests Locally
-```bash
-cd regime-detection
 python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-pytest tests/ -v
+source venv/bin/activate          # or venv\Scripts\activate on Windows
+pip install -e ".[dev,mlops]"
+pytest                            # 36 tests, zero network calls (synthetic data)
 ```
-✅ Tests pass with **zero network calls** (synthetic data)
 
-### Option 3: Train & Run API
+### Train & Run API
 ```bash
-# Same setup as above, then:
 python -m src.models.train --tickers SPY --lookback-years 3
 uvicorn src.api.main:app --reload
 # Visit http://localhost:8000/docs
@@ -317,7 +299,7 @@ FastAPI Service            Monitoring
 - ✅ MLflow experiment tracking (metrics, parameters, artifacts)
 - ✅ Model versioning & registration
 - ✅ Model bundle serialization (joblib)
-- ✅ Asyncroduced retraining via API
+- ✅ Async background retraining via API
 
 ### Monitoring
 - ✅ Prometheus metrics (13+ custom metrics)
@@ -335,39 +317,19 @@ FastAPI Service            Monitoring
 
 ---
 
-## 🔧 To Complete the System (Phase 2)
+## 🔭 Possible Extensions
 
-Ask me to finish any of these in a follow-up:
-
-1. **"Add Docker / Docker Compose setup"**
-   → I'll write Dockerfiles, compose file, and prometheus.yml
-
-2. **"Build the Grafana dashboard"**
-   → Regime timeline, VaR heatmap, transition matrix, freshness gauge
-
-3. **"Add GitHub Actions CI/CD"**
-   → Test on PR, daily retraining at 2 AM UTC, model registration
-
-4. **"Add DVC data versioning"**
-   → Version historical price data, track lineage
-
-5. **"Write deployment guide"**
-   → Cloud setup (AWS/GCP/K8s), production hardening
-
-6. **"Add backtest framework"**
-   → Sharpe/Sortino, regime-conditional returns, strategy switching
+1. **Backtest framework** — Sharpe/Sortino, regime-conditional returns, strategy switching
+2. **Deployment guide** — Cloud setup (AWS/GCP/K8s), production hardening
+3. **Drift detection** — wire the `drift_threshold` config knob to automated alerts
+4. **Exploratory notebooks** — EDA, feature diagnostics, regime backtests
 
 ---
 
 ## 📝 Next Steps
 
-1. **Download** the `regime-detection/` folder from outputs
-2. **Read** `GETTING_STARTED.md` (350 lines, very practical)
-3. **Setup locally**: `pip install -r requirements.txt && pytest tests/`
-4. **Run a model**: `python -m src.models.train --tickers SPY`
-5. **Start API**: `uvicorn src.api.main:app`
-6. **Ask for Phase 2**: Docker, Grafana, CI/CD, backtest, etc.
-
----
-
-**Built by Claude** — Production-grade, tested, documented, ready to extend. 🚀
+1. **Read** [GETTING_STARTED.md](GETTING_STARTED.md)
+2. **Setup locally**: `pip install -e ".[dev,mlops]" && pytest`
+3. **Run a model**: `python -m src.models.train --tickers SPY`
+4. **Start API**: `uvicorn src.api.main:app`
+5. **Full stack**: `docker compose up -d --build`
