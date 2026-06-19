@@ -167,16 +167,9 @@ def train_for_ticker(
         except Exception as e:  # noqa: BLE001
             log.warning("pelt_failed", ticker=ticker, error=str(e))
 
-        # ---- Log artifacts (transition matrix, regime summary) ------------
-        with tempfile.TemporaryDirectory() as td:
-            td_path = Path(td)
-            trans_df.to_csv(td_path / "transition_matrix.csv")
-            regime_summary.to_csv(td_path / "regime_summary.csv", index=False)
-            with open(td_path / "hmm_metrics.json", "w") as f:
-                json.dump(hmm_metrics, f, indent=2, default=float)
-            mlflow.log_artifacts(str(td_path), artifact_path="model_diagnostics")
-
-        # ---- Persist models locally + MLflow pyfunc ----------------------
+        # ---- Persist the deployable bundle FIRST --------------------------
+        # Saving the local bundle must not depend on MLflow being reachable or
+        # correctly configured — the API serves this file regardless.
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
         bundle_path = MODELS_DIR / f"{ticker}_bundle.joblib"
         bundle = {
@@ -190,7 +183,20 @@ def train_for_ticker(
             "metrics": {"hmm": hmm_metrics, "gmm": gmm_metrics},
         }
         joblib.dump(bundle, bundle_path)
-        mlflow.log_artifact(str(bundle_path), artifact_path="model")
+
+        # ---- Best-effort MLflow artifact logging --------------------------
+        # An artifact-store failure must not discard a successfully trained model.
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                td_path = Path(td)
+                trans_df.to_csv(td_path / "transition_matrix.csv")
+                regime_summary.to_csv(td_path / "regime_summary.csv", index=False)
+                with open(td_path / "hmm_metrics.json", "w") as f:
+                    json.dump(hmm_metrics, f, indent=2, default=float)
+                mlflow.log_artifacts(str(td_path), artifact_path="model_diagnostics")
+            mlflow.log_artifact(str(bundle_path), artifact_path="model")
+        except Exception as e:  # noqa: BLE001
+            log.warning("mlflow_artifact_logging_failed", ticker=ticker, error=str(e))
 
         if register:
             model_name = cfg("mlflow.registered_model_name", "regime-hmm")
