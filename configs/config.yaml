@@ -94,3 +94,18 @@ retraining:
   schedule_cron: "0 2 * * *"  # 2 AM UTC daily
   min_new_days: 5
   drift_threshold: 0.15        # KL divergence threshold
+
+backtest:
+  start: "2007-01-01"
+  initial_train_days: 756      # ~3y burn-in before first prediction
+  rebalance_days: 21           # refit + re-decide monthly
+  cost_bps: 5                  # per unit turnover, round-trip ~10bps
+  rf_annual: 0.0               # risk-free for Sharpe/Sortino
+  naive_vol_window: 252        # window for the vol-threshold baseline percentile
+  bootstrap_block: 21
+  bootstrap_n: 1000
+  weights:                     # regime -> target equity weight
+    bull: 1.0
+    sideways: 0.5
+    bear: 0.0
+    high_vol: 0.0
