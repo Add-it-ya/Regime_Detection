@@ -2,9 +2,13 @@
 
 > **Why this is high-ROI.** You already compute three kinds of VaR but never check whether they're
 > *right*. VaR backtesting (exception/violation testing) is a textbook quant-risk interview topic and
-> costs ~150 lines because it reuses `src/models/risk.py`. The narrative it unlocks —
-> *"parametric-normal VaR fails Kupiec at 99% because breaches cluster in 2008/2020; Student-t passes"* —
-> is exactly the kind of concrete, defensible result that separates a quant candidate from a hobbyist.
+> costs ~150 lines because it reuses `src/models/risk.py`. It produces a concrete, defensible result
+> that separates a quant candidate from a hobbyist — *whatever that result turns out to be*. The
+> finding the SPY data actually delivered is in §9; do not assume it in advance.
+>
+> ⚠️ **Methodological rule for this plan:** the report follows the code, never the reverse. Do not tune
+> the estimators, pick a date range, or swap the asset to manufacture a desired conclusion. Run the
+> honest out-of-sample test and report whatever it says.
 
 ---
 
@@ -191,12 +195,29 @@ Use `scipy.stats.chi2` for expected critical values in assertions; keep determin
 
 ## 9. Interview payoff
 
-Lets the user say:
-> "I backtested VaR with rolling one-day-ahead out-of-sample windows and tested calibration with
-> Kupiec's POF and Christoffersen's independence tests. At 95% all three methods were within
-> tolerance, but at 99% the Gaussian VaR failed conditional coverage — its breaches clustered in 2008
-> and 2020 — while the Student-t VaR passed. That's the fat-tail story made quantitative, and it's why
-> I default the parametric method to Student-t in the code."
+> **Note (2026-06-20):** the bullet below originally scripted a hoped-for conclusion — *"at 99% the
+> Gaussian VaR failed while the Student-t VaR passed."* The real SPY run **refuted that hypothesis**,
+> and the implementation correctly reported the truth instead of bending the code to fit. The honest
+> finding is stronger and is what you should actually say. The scripted version is kept here, struck
+> through, only as a record of what *not* to do.
 
-(That last clause is already true — `parametric_var` defaults to `distribution="t"`. The backtest is
-the *evidence* for that default.)
+~~"...At 95% all three methods were within tolerance, but at 99% the Gaussian VaR failed conditional
+coverage while the Student-t VaR passed — that's why I default to Student-t."~~ ← **false for SPY; do
+not say this.**
+
+What the data actually supports (SPY 2004–2026, n=5449, 500-day rolling window):
+
+> "I backtested VaR with rolling one-day-ahead out-of-sample windows and tested calibration with
+> Kupiec's POF and Christoffersen's independence tests. The striking result is that at 99% **all
+> three** distributions — Gaussian, Student-t, and historical — fail conditional coverage, and so does
+> the parametric pair at 95%. The driver is the Christoffersen independence test: breaches cluster in
+> 2008, 2018, 2020 and 2022 rather than arriving independently, so a short rolling window can't be
+> rescued by a fatter-tailed *distribution* alone. The breach rates rank historical (1.65%) <
+> Student-t (1.85%) < Gaussian (2.75%) against a 1% target, so Student-t beats Gaussian but neither
+> passes. The real fix is a volatility model that reacts to the crisis faster — EWMA or GARCH — or
+> regime-conditioning the window. That's the fat-tail story made quantitative, and it's a more honest
+> lesson than 'just use Student-t.'"
+
+This still motivates the `parametric_var` default of `distribution="t"` (Student-t dominates Gaussian
+on breach rate and LR_cc), but the backtest's headline evidence is that **distribution choice alone
+does not deliver conditional coverage for a rolling-window VaR** — the clustering does the damage.
