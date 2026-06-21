@@ -109,3 +109,14 @@ backtest:
     sideways: 0.5
     bear: 0.0
     high_vol: 0.0
+
+ensemble:
+  bocpd_window: 500                  # recent returns fed to BOCPD for the live alert
+  change_point_alert_threshold: 0.3  # cp_prob above this => regime_change_alert = true
+
+var_backtest:
+  start: "2005-01-01"
+  window: 500              # rolling estimation window (days)
+  confidences: [0.95, 0.99]
+  methods: [historical, parametric_normal, parametric_t]
+  basel_window: 250

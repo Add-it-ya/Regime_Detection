@@ -1,6 +1,6 @@
 # Real-Time Stock Market Regime Detection + Risk Dashboard
 
-Production-grade system for identifying market regimes (bull, bear, high-volatility, sideways) in real-time using HMM, GMM, and change-point detection. Used by quant funds for dynamic strategy switching.
+Production-grade system for identifying market regimes (bull, bear, high-volatility, sideways) in real-time using HMM, GMM, and change-point detection. Implements the regime-detection and risk techniques used in systematic/quant strategies for regime-aware allocation (see `scripts/eval.py` for an out-of-sample evaluation).
 
 ## Architecture
 
@@ -27,7 +27,7 @@ Production-grade system for identifying market regimes (bull, bear, high-volatil
 
 ## Features
 
-- **Regime Detection**: HMM (4-state), GMM, and change-point detection (PELT, BOCPD)
+- **Regime Detection**: HMM is the primary classifier. GMM serves as an independent cross-check (agreement raises confidence). BOCPD provides an online change-point alert. PELT is used offline during training for structural-break diagnostics.
 - **Risk Metrics**: Historical VaR, Parametric VaR, CVaR/Expected Shortfall
 - **Real-time API**: FastAPI with `/regime/{ticker}` and `/risk/{ticker}` endpoints
 - **MLOps**: MLflow for model versioning, DVC for data, GitHub Actions for retraining
@@ -64,6 +64,7 @@ Services:
 | `/regime/{ticker}` | GET | Current regime classification |
 | `/risk/{ticker}` | GET | VaR, CVaR, regime-conditional risk |
 | `/regime/{ticker}/history` | GET | Historical regime timeline |
+| `/regime/{ticker}/changepoints` | GET | BOCPD change-point probabilities |
 | `/models/retrain` | POST | Trigger retraining (authenticated) |
 | `/metrics` | GET | Prometheus metrics |
 

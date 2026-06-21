@@ -15,3 +15,21 @@ is run with network access.
 
 ## 2026-06-20 — Plan 01: walk-forward backtest (SPY)
 Expanding-window HMM backtest, monthly refit, 5bps cost. Overlay Sharpe=0.6622, Calmar=0.3203 vs BH Sharpe=0.5578. Bootstrap Δ=0.1043 [-0.3513, 0.5560] p=0.340.
+
+## 2026-06-20 — Plan 02: VaR coverage backtest (SPY)
+Rolling out-of-sample VaR (historical, parametric-normal, parametric-t), Kupiec POF + Christoffersen independence + conditional coverage tests. parametric_t at 99% conditional coverage: fail.
+
+## 2026-06-21 — Plan 05: real ensemble (GMM cross-check + BOCPD alert) & claim corrections
+
+Made the advertised "multi-model ensemble" true in the serving path instead of README-only. `GMMRegimeDetector`
+gained `predict_latest` (mirrors the HMM dict shape), and `RegimeService.classify_current` now runs the GMM on
+the *same* z-scored feature matrix as the HMM to emit `secondary_regime`/`agreement`/`agreement_score` (GMM
+posterior on the HMM-chosen label), plus an online BOCPD change-point alert over the recent log-return window
+(`change_point_probability`, `regime_change_alert`). HMM stays the primary classifier — GMM/BOCPD only corroborate.
+Added a `change_points()` service method and `GET /regime/{ticker}/changepoints` returning per-date BOCPD
+probabilities and flagged dates, two Prometheus gauges (`regime_hmm_gmm_agreement`,
+`regime_change_point_probability`), and an `ensemble:` config block (bocpd_window=500, alert_threshold=0.3). All
+new `RegimeResponse` fields are optional/defaulted (backward compatible). Corrected overstated README/MANIFEST
+claims (removed the "used by quant funds" line; described the real per-model roles). No look-ahead: z-score is
+rolling/causal and BOCPD is online. Tests: +3 (GMM `predict_latest`, changepoints happy-path + 404, extended
+regime happy-path); full suite 54 passing, `ruff check`/`ruff format --check` clean.

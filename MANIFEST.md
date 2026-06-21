@@ -64,17 +64,22 @@ for setup. This file is a feature inventory.
   - Available model discovery
 
 ### FastAPI Service (Complete)
-- ✅ `src/api/main.py` — 7 production endpoints:
+- ✅ `src/api/main.py` — 8 production endpoints:
   ```
-  GET  /health                     → Service status + models loaded
-  GET  /models/available           → List trained tickers
-  GET  /regime/{ticker}            → Current regime + probs
-  GET  /regime/{ticker}/history    → Historical timeline (configurable days)
+  GET  /health                      → Service status + models loaded
+  GET  /models/available            → List trained tickers
+  GET  /regime/{ticker}             → Current regime + probs + GMM agreement + change-point alert
+  GET  /regime/{ticker}/history     → Historical timeline (configurable days)
+  GET  /regime/{ticker}/changepoints → BOCPD change-point probabilities + flagged dates
   GET  /regime/{ticker}/transitions → Transition probability matrix
-  GET  /risk/{ticker}              → VaR/CVaR (historical, parametric, regime-conditional)
-  POST /models/retrain             → Async background training (token-auth)
-  GET  /metrics                    → Prometheus metrics (auto-exposed)
+  GET  /risk/{ticker}               → VaR/CVaR (historical, parametric, regime-conditional)
+  POST /models/retrain              → Async background training (token-auth)
+  GET  /metrics                     → Prometheus metrics (auto-exposed)
   ```
+
+  `/regime/{ticker}` now also returns `secondary_regime`, `secondary_source`, `agreement`,
+  `agreement_score`, `change_point_probability`, and `regime_change_alert` — the GMM cross-check
+  and BOCPD alert are wired into the live serving path, not just trained and discarded.
 
 - ✅ `src/api/service.py` — Business logic layer:
   - Live data fetching with feature engineering
@@ -96,6 +101,8 @@ for setup. This file is a feature inventory.
   - `regime_transitions_total` — Counter per transition type
   - `regime_model_age_seconds` — Model freshness
   - `regime_prediction_latency_seconds` — Histogram (0.05s–10s buckets)
+  - `regime_hmm_gmm_agreement` — 1 if HMM and GMM agree on regime, else 0
+  - `regime_change_point_probability` — Latest BOCPD change-point probability
 
 ### Configuration & Utils
 - ✅ `configs/config.yaml` — Comprehensive YAML with:
@@ -145,10 +152,11 @@ for setup. This file is a feature inventory.
   - Fallback handling
   - Data sufficiency validation
 
-- ✅ `tests/test_api.py` — 8 API tests:
+- ✅ `tests/test_api.py` — API tests:
   - Health endpoint
   - Metrics endpoint (Prometheus format)
-  - Regime classification (happy path + 404 + validation)
+  - Regime classification (happy path incl. GMM agreement/change-point fields + 404 + validation)
+  - Change-point endpoint (happy path + 404)
   - Risk estimation (happy path + validation)
   - Retraining auth (token required, accepts with token)
 
@@ -284,7 +292,10 @@ FastAPI Service            Monitoring
 ## ✨ Key Features Implemented
 
 ### Regime Detection
-- ✅ Multi-model ensemble (HMM primary, GMM baseline, change-point detection)
+- ✅ Multi-model ensemble: HMM is the primary classifier; GMM is an independent cross-check
+  surfaced as `agreement`/`agreement_score` on `/regime/{ticker}`; BOCPD provides an online
+  change-point alert (`change_point_probability`, `regime_change_alert`) and its own
+  `/regime/{ticker}/changepoints` endpoint; PELT remains an offline training-time diagnostic.
 - ✅ Automatic semantic labeling (bull/bear/high_vol/sideways)
 - ✅ State transition tracking with transition matrix
 - ✅ Posterior probability estimation (not just hard labels)

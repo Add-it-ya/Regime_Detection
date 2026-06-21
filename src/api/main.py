@@ -5,6 +5,7 @@ Endpoints
 GET  /health                       Service status
 GET  /regime/{ticker}              Current regime
 GET  /regime/{ticker}/history      Historical regime timeline
+GET  /regime/{ticker}/changepoints BOCPD change-point probabilities
 GET  /regime/{ticker}/transitions  Transition probability matrix
 GET  /risk/{ticker}                VaR / CVaR (incl. regime-conditional)
 POST /models/retrain               Trigger retraining (token required)
@@ -27,6 +28,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from src.api import metrics as m  # noqa: F401  (registers gauges at import)
 from src.api.schemas import (
+    ChangePointResponse,
     HealthResponse,
     RegimeHistoryResponse,
     RegimeResponse,
@@ -163,6 +165,28 @@ def get_regime_history(
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:  # noqa: BLE001
         log.exception("regime_history_failed", ticker=ticker)
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get(
+    "/regime/{ticker}/changepoints",
+    response_model=ChangePointResponse,
+    tags=["regime"],
+    summary="BOCPD change-point probabilities",
+)
+def get_change_points(
+    ticker: Annotated[str, Path(min_length=1, max_length=10)],
+    service: Annotated[RegimeService, Depends(get_service)],
+    days: Annotated[int, Query(ge=30, le=3650)] = 365,
+) -> ChangePointResponse:
+    try:
+        return ChangePointResponse(**service.change_points(ticker, days=days))
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"No model for {ticker.upper()}") from None
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        log.exception("changepoints_failed", ticker=ticker)
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 

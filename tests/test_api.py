@@ -49,6 +49,12 @@ def test_regime_endpoint_happy_path(client, mock_service):
         "probabilities": {"bull": 0.85, "bear": 0.05, "high_vol": 0.05, "sideways": 0.05},
         "confidence": 0.85,
         "model_trained_at": "2025-01-01T00:00:00",
+        "secondary_regime": "bull",
+        "secondary_source": "gmm",
+        "agreement": True,
+        "agreement_score": 0.78,
+        "change_point_probability": 0.12,
+        "regime_change_alert": False,
     }
     resp = client.get("/regime/SPY")
     assert resp.status_code == 200
@@ -56,6 +62,33 @@ def test_regime_endpoint_happy_path(client, mock_service):
     assert body["ticker"] == "SPY"
     assert body["regime"] == "bull"
     assert body["confidence"] == 0.85
+    assert body["agreement"] is True
+    assert body["secondary_regime"] == "bull"
+    assert body["change_point_probability"] == 0.12
+
+
+def test_changepoints_endpoint_happy_path(client, mock_service):
+    mock_service.change_points.return_value = {
+        "ticker": "SPY",
+        "threshold": 0.3,
+        "flagged": ["2025-01-10"],
+        "points": [
+            {"date": "2025-01-09", "probability": 0.1},
+            {"date": "2025-01-10", "probability": 0.45},
+        ],
+    }
+    resp = client.get("/regime/SPY/changepoints")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ticker"] == "SPY"
+    assert body["flagged"] == ["2025-01-10"]
+    assert len(body["points"]) == 2
+
+
+def test_changepoints_endpoint_404_when_no_model(client, mock_service):
+    mock_service.change_points.side_effect = FileNotFoundError()
+    resp = client.get("/regime/UNKNOWN/changepoints")
+    assert resp.status_code == 404
 
 
 def test_regime_endpoint_404_when_no_model(client, mock_service):
