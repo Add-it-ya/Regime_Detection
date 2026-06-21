@@ -79,6 +79,16 @@ class TestGMMRegimeDetector:
         assert np.isfinite(metrics["bic"])
         assert metrics["converged"] in (True, False)
 
+    def test_gmm_predict_latest_structure(self, model_input):
+        gmm = GMMRegimeDetector().fit(model_input)
+        latest = gmm.predict_latest(model_input)
+        assert "date" in latest
+        assert "state" in latest
+        assert "label" in latest
+        assert "probabilities" in latest
+        assert latest["label"] in {"bull", "bear", "high_vol", "sideways"}
+        assert np.isclose(sum(latest["probabilities"].values()), 1.0, atol=1e-6)
+
 
 class TestChangePointDetection:
     def test_pelt_finds_change_points_in_synthetic_data(self, synthetic_prices):

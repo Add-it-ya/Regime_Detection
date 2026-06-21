@@ -71,6 +71,23 @@ class GMMRegimeDetector:
             out[f"prob_{self._state_to_label.get(i, f'state_{i}')}"] = probs[:, i]
         return out
 
+    def predict_latest(self, features: pd.DataFrame) -> dict[str, Any]:
+        """Predict regime for the most recent observation."""
+        preds = self.predict(features)
+        last = preds.iloc[-1]
+        return {
+            "date": str(preds.index[-1].date())
+            if hasattr(preds.index[-1], "date")
+            else str(preds.index[-1]),
+            "state": int(last["state"]),
+            "label": last["label"],
+            "probabilities": {
+                k.replace("prob_", ""): float(last[k])
+                for k in preds.columns
+                if k.startswith("prob_")
+            },
+        }
+
     def _label_regimes(self, features: pd.DataFrame, states: np.ndarray) -> None:
         ret_col = "ret_5d" if "ret_5d" in features.columns else features.columns[0]
         vol_col = "vol_21d" if "vol_21d" in features.columns else features.columns[-1]

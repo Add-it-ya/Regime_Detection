@@ -17,6 +17,7 @@ from src.features.engineering import (
     zscore_normalize,
 )
 from src.models import risk as risk_module
+from src.models.change_point import BOCPDetector
 from src.models.registry import get_registry
 from src.utils.config import get as cfg
 from src.utils.logging import get_logger
@@ -80,7 +81,7 @@ class RegimeService:
         start = time.perf_counter()
 
         bundle = self.registry.get(ticker)
-        _, features = self._fetch_recent_features(ticker)
+        prices, features = self._fetch_recent_features(ticker)
         normalized = self._prepare_model_input(features, bundle["feature_columns"])
 
         hmm = bundle["hmm"]
@@ -88,11 +89,42 @@ class RegimeService:
 
         confidence = max(result["probabilities"].values())
 
+        # --- GMM cross-check (ensemble agreement) ---
+        gmm = bundle.get("gmm")
+        secondary_regime, secondary_source, agreement, agreement_score = None, None, None, None
+        if gmm is not None:
+            try:
+                gmm_latest = gmm.predict_latest(normalized)
+                secondary_regime = gmm_latest["label"]
+                secondary_source = "gmm"
+                agreement = bool(secondary_regime == result["label"])
+                agreement_score = float(gmm_latest["probabilities"].get(result["label"], 0.0))
+            except Exception as e:  # noqa: BLE001
+                log.warning("gmm_crosscheck_failed", ticker=ticker, error=str(e))
+
+        # --- BOCPD change-point alert on recent returns ---
+        cp_prob, cp_alert = None, None
+        try:
+            price_col = "adj_close" if "adj_close" in prices.columns else "close"
+            recent_ret = (
+                log_returns(prices[price_col]).dropna().tail(cfg("ensemble.bocpd_window", 500))
+            )
+            det = BOCPDetector()
+            cp_series = det.run_series(recent_ret)
+            cp_prob = float(cp_series.iloc[-1])
+            cp_alert = bool(cp_prob > cfg("ensemble.change_point_alert_threshold", 0.3))
+        except Exception as e:  # noqa: BLE001
+            log.warning("bocpd_failed", ticker=ticker, error=str(e))
+
         # Update Prometheus metrics
         m.REGIME_STATE.labels(ticker=ticker, label=result["label"]).set(result["state"])
         m.REGIME_CONFIDENCE.labels(ticker=ticker).set(confidence)
         for regime_name, prob in result["probabilities"].items():
             m.REGIME_PROBABILITY.labels(ticker=ticker, regime=regime_name).set(prob)
+        if agreement is not None:
+            m.REGIME_AGREEMENT.labels(ticker=ticker).set(1.0 if agreement else 0.0)
+        if cp_prob is not None:
+            m.CHANGE_POINT_PROB.labels(ticker=ticker).set(cp_prob)
 
         # Transition tracking
         prev = self._last_regime.get(ticker)
@@ -126,6 +158,12 @@ class RegimeService:
             "probabilities": result["probabilities"],
             "confidence": confidence,
             "model_trained_at": bundle["trained_at"],
+            "secondary_regime": secondary_regime,
+            "secondary_source": secondary_source,
+            "agreement": agreement,
+            "agreement_score": agreement_score,
+            "change_point_probability": cp_prob,
+            "regime_change_alert": cp_alert,
         }
 
     def regime_history(
@@ -232,6 +270,37 @@ class RegimeService:
             "current_regime_confidence": current_conf,
             "latest_price": latest_price,
             "estimates": estimates,
+        }
+
+    def change_points(self, ticker: str, days: int = 365) -> dict[str, Any]:
+        """Recent BOCPD change-point probabilities + flagged dates (prob > threshold)."""
+        ticker = ticker.upper()
+        # Ensures the ticker has a trained bundle before computing change points.
+        self.registry.get(ticker)
+        prices, _ = self._fetch_recent_features(ticker, days=max(days, 500))
+        price_col = "adj_close" if "adj_close" in prices.columns else "close"
+        rets = log_returns(prices[price_col]).dropna()
+
+        cutoff = rets.index.max() - pd.Timedelta(days=days)
+        sub = rets[rets.index >= cutoff]
+        if sub.empty:
+            sub = rets.tail(min(days, len(rets)))
+
+        threshold = cfg("ensemble.change_point_alert_threshold", 0.3)
+        det = BOCPDetector()
+        cp_series = det.run_series(sub)
+
+        points = [
+            {"date": str(idx.date()) if hasattr(idx, "date") else str(idx), "probability": float(p)}
+            for idx, p in cp_series.items()
+        ]
+        flagged = [pt["date"] for pt in points if pt["probability"] > threshold]
+
+        return {
+            "ticker": ticker,
+            "threshold": threshold,
+            "flagged": flagged,
+            "points": points,
         }
 
     def transition_matrix(self, ticker: str) -> dict[str, Any]:

@@ -32,6 +32,20 @@ class RegimeResponse(BaseModel):
     )
     confidence: float = Field(..., description="Probability of the predicted regime")
     model_trained_at: str
+    secondary_regime: str | None = Field(default=None, description="GMM cross-check regime label")
+    secondary_source: str | None = Field(default=None, description="Source of secondary_regime")
+    agreement: bool | None = Field(
+        default=None, description="Whether the GMM cross-check agrees with the HMM label"
+    )
+    agreement_score: float | None = Field(
+        default=None, description="GMM posterior probability on the HMM-chosen label"
+    )
+    change_point_probability: float | None = Field(
+        default=None, description="Latest BOCPD change-point probability"
+    )
+    regime_change_alert: bool | None = Field(
+        default=None, description="True if change_point_probability exceeds the alert threshold"
+    )
 
 
 class RegimeHistoryPoint(BaseModel):
@@ -66,6 +80,18 @@ class RiskResponse(BaseModel):
     current_regime_confidence: float
     latest_price: float
     estimates: dict[str, RiskEstimateModel]
+
+
+class ChangePoint(BaseModel):
+    date: str
+    probability: float
+
+
+class ChangePointResponse(BaseModel):
+    ticker: str
+    threshold: float
+    flagged: list[str]
+    points: list[ChangePoint]
 
 
 class TransitionMatrixResponse(BaseModel):

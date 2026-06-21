@@ -70,3 +70,15 @@ PREDICTION_LATENCY = Histogram(
     ["ticker"],
     buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
 )
+
+REGIME_AGREEMENT = Gauge(
+    "regime_hmm_gmm_agreement",
+    "1 if HMM and GMM agree on regime, else 0",
+    ["ticker"],
+)
+
+CHANGE_POINT_PROB = Gauge(
+    "regime_change_point_probability",
+    "Latest BOCPD change-point probability",
+    ["ticker"],
+)
