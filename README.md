@@ -31,6 +31,24 @@ Production-grade system for identifying market regimes (bull, bear, high-volatil
 ![Drawdown](reports/figures/drawdown_SPY.png)
 ![VaR breaches](reports/figures/var_breaches_SPY.png)
 
+## Validation & Limitations
+
+Regimes are **latent** — there is no ground-truth label, so "accuracy" is undefined; the model is
+validated **economically** (does a regime overlay help out-of-sample?) and by **VaR coverage**
+(are tail estimates calibrated out-of-sample?). Headline evidence: the overlay cuts SPY max drawdown
+from **−55.2% to −16.6%** (Calmar 0.32 vs 0.20) but its Sharpe edge over buy-and-hold (0.66 vs 0.56)
+is **not statistically significant** (bootstrap p=0.34); and **no VaR method — historical, Gaussian, or
+Student-t — passes conditional-coverage testing at 99%** on this sample (breaches cluster in 2008/2020).
+
+Top limitations, named honestly: (1) **last-state whipsaw** — the live regime is a Viterbi estimate
+whose most recent state can be revised, with no dwell/hysteresis smoothing yet; (2) the overlay weight
+map is **hand-tuned (in-sample)**, so the p-value is indicative and the naive vol baseline is the
+fairer benchmark; (3) VaR is **1-day** and any multi-day scaling assumes i.i.d. returns.
+
+Full methodology, the one deliberate full-sample fit (serving vs evaluation), and the complete
+limitations list are in **[`docs/VALIDATION.md`](docs/VALIDATION.md)**; raw numbers in
+[`reports/`](reports/).
+
 ## Architecture
 
 ```
