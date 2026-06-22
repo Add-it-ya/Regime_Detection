@@ -33,3 +33,18 @@ new `RegimeResponse` fields are optional/defaulted (backward compatible). Correc
 claims (removed the "used by quant funds" line; described the real per-model roles). No look-ahead: z-score is
 rolling/causal and BOCPD is online. Tests: +3 (GMM `predict_latest`, changepoints happy-path + 404, extended
 regime happy-path); full suite 54 passing, `ruff check`/`ruff format --check` clean.
+
+## 2026-06-22 — Plan 03: figures + README hero
+
+Added `scripts/_viz.py` (canonical regime/strategy color maps, house style, `shade_regimes`, `save`) and
+`scripts/make_figures.py`, which reads the committed CSVs in `reports/data/` (no network, deterministic) and
+renders `regime_timeline_SPY.png`, `equity_curve_SPY.png`, `drawdown_SPY.png`, and `var_breaches_SPY.png` to
+`reports/figures/`. The transition-matrix heatmap is skipped (no `transition_SPY.csv` produced by plan 01 yet)
+— `make_figures.py` warns and continues rather than crashing on any missing input. Replaced the README intro
+with a hero block driven entirely by the real plan 01/02 numbers: the regime overlay cuts max drawdown from
+−55.2% to −16.6% (Calmar 0.32 vs 0.20) but its Sharpe edge over buy-and-hold (0.66 vs 0.56) is *not*
+statistically significant (bootstrap p=0.34) — and, contrary to the plan template's assumed narrative, none of
+historical/parametric-normal/parametric-t VaR pass Kupiec+Christoffersen conditional coverage at 99% in this
+sample, so the README states that finding rather than a fabricated "Student-t passes" claim. Tests: +3 offline
+(`tests/test_viz.py` — color-map completeness, figure smoke test, missing-input skip path); full suite 57
+passing, `ruff check`/`ruff format --check` clean.
