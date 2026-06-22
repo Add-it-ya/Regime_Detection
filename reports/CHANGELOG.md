@@ -48,3 +48,19 @@ historical/parametric-normal/parametric-t VaR pass Kupiec+Christoffersen conditi
 sample, so the README states that finding rather than a fabricated "Student-t passes" claim. Tests: +3 offline
 (`tests/test_viz.py` — color-map completeness, figure smoke test, missing-input skip path); full suite 57
 passing, `ruff check`/`ruff format --check` clean.
+
+## 2026-06-22 — Plan 04: validation & limitations documentation
+
+Wrote `docs/VALIDATION.md` — the methodology + limitations document — and added a concise "Validation &
+Limitations" section to `README.md` linking to it and to `reports/`. Documentation only; no code or test
+changes. Every claim was verified against the source as committed: the rolling/causal features and
+z-score (`src/features/engineering.py`), the walk-forward refit + 1-day execution lag + per-turnover cost
+(`scripts/eval.py`), the strictly-prior rolling VaR window (`scripts/var_backtest.py`), the one deliberate
+full-sample serving fit (`src/models/train.py` / `src/api/service.py`), and the semantic label-pinning in
+`hmm_detector._label_regimes`. Every cited number traces to `reports/backtest_SPY.md` or
+`reports/var_backtest_SPY.md`: overlay max-drawdown −16.6% vs −55.2% (Calmar 0.32 vs 0.20), Sharpe edge
+0.66 vs 0.56 not significant (bootstrap p=0.34, naive vol baseline 0.78 beats both), and no VaR method
+(historical/Gaussian/Student-t) passing conditional coverage at 99%. Disclosed honestly that no
+dwell/hysteresis smoothing is implemented on the live regime. Also corrected one contradicting line in
+`MANIFEST.md` ("regime accuracy" → "regime-conditional forward returns"). Grep confirms no residual
+"quant funds"/over-stated claims in user-facing docs.

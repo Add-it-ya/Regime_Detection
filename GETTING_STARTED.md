@@ -274,7 +274,6 @@ The `trainer` service runs under the `training` profile:
 
 ### Candidates for follow-up work
 
-- A backtest/eval script (`scripts/eval.py`) — Sharpe, drawdown, regime-switching returns.
 - Exploratory notebooks.
 - Model-drift detection wired to the `drift_threshold` config knob.
 

@@ -214,10 +214,14 @@ for setup. This file is a feature inventory.
 
 5. **Helper Scripts**
    - `scripts/backfill.py` — idempotent market + FRED backfill
+   - `scripts/eval.py` — walk-forward regime-overlay backtest (Sharpe, Sortino, drawdown,
+     regime-conditional forward returns, bootstrap CIs) → `reports/backtest_<TICKER>.md`
+   - `scripts/var_backtest.py` — rolling out-of-sample VaR coverage backtest
+     (Kupiec POF + Christoffersen) → `reports/var_backtest_<TICKER>.md`
+   - `scripts/make_figures.py` — renders the committed README/report figures
 
 ## 🔭 Candidates for Follow-up
 
-- `scripts/eval.py` — backtest regime detector (Sharpe, drawdown, regime accuracy)
 - Exploratory notebooks
 - Drift detection wired to the `drift_threshold` config knob
 
@@ -230,7 +234,7 @@ for setup. This file is a feature inventory.
 python -m venv venv
 source venv/bin/activate          # or venv\Scripts\activate on Windows
 pip install -e ".[dev,mlops]"
-pytest                            # 36 tests, zero network calls (synthetic data)
+pytest                            # 57 tests, zero network calls (synthetic data)
 ```
 
 ### Train & Run API
@@ -330,10 +334,9 @@ FastAPI Service            Monitoring
 
 ## 🔭 Possible Extensions
 
-1. **Backtest framework** — Sharpe/Sortino, regime-conditional returns, strategy switching
-2. **Deployment guide** — Cloud setup (AWS/GCP/K8s), production hardening
-3. **Drift detection** — wire the `drift_threshold` config knob to automated alerts
-4. **Exploratory notebooks** — EDA, feature diagnostics, regime backtests
+1. **Deployment guide** — Cloud setup (AWS/GCP/K8s), production hardening
+2. **Drift detection** — wire the `drift_threshold` config knob to automated alerts
+3. **Exploratory notebooks** — EDA, feature diagnostics, regime backtests
 
 ---
 
