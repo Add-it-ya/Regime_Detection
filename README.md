@@ -1,6 +1,35 @@
 # Real-Time Stock Market Regime Detection + Risk Dashboard
 
+![SPY regimes](reports/figures/regime_timeline_SPY.png)
+
+**What this is:** real-time market-regime detection (HMM/GMM/change-point) with a risk API.
+**Does it work — honestly?** Out-of-sample, walk-forward from 2007 (monthly HMM refit, signal
+acted on the next day, net of 5bps): the regime overlay cut **max drawdown from −55.2% to
+−16.6%** (Calmar 0.32 vs 0.20 buy-and-hold) at the cost of a **modest, not statistically
+significant** Sharpe edge (0.66 vs 0.56; block-bootstrap 95% CI for the improvement is
+[−0.35, 0.56], p=0.34). VaR is harder than it looks: in this sample **none of historical,
+parametric-normal, or parametric-t VaR pass the Kupiec+Christoffersen conditional-coverage
+test at 99% confidence** — breaches cluster around 2008 and 2020, the textbook failure mode of
+i.i.d.-assuming VaR models. Full numbers in [`reports/`](reports/), methodology and caveats in
+[`reports/CHANGELOG.md`](reports/CHANGELOG.md).
+
+| | Regime overlay | Buy & hold | Naive vol rule |
+|---|---|---|---|
+| Sharpe | 0.66 | 0.56 | 0.78 |
+| Max drawdown | −16.6% | −55.2% | −43.5% |
+| Calmar | 0.32 | 0.20 | 0.24 |
+
+<sub>Past performance is not indicative of future results. SPY, 2007-01-03 to 2026-06-18. See
+[`reports/backtest_SPY.md`](reports/backtest_SPY.md) and
+[`reports/var_backtest_SPY.md`](reports/var_backtest_SPY.md) for full detail and limitations.</sub>
+
 Production-grade system for identifying market regimes (bull, bear, high-volatility, sideways) in real-time using HMM, GMM, and change-point detection. Implements the regime-detection and risk techniques used in systematic/quant strategies for regime-aware allocation (see `scripts/eval.py` for an out-of-sample evaluation).
+
+## Results
+
+![Equity curves](reports/figures/equity_curve_SPY.png)
+![Drawdown](reports/figures/drawdown_SPY.png)
+![VaR breaches](reports/figures/var_breaches_SPY.png)
 
 ## Architecture
 
